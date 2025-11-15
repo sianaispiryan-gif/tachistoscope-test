@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>Tachistoscope Experiment</title>
+    <script src="https://unpkg.com/jspsych@7.3.0/dist/jspsych.js"></script>
+    <script src="https://unpkg.com/jspsych@7.3.0/dist/plugins/jspsych-html-keyboard-response.js"></script>
+    <script src="https://unpkg.com/jspsych@7.3.0/dist/plugins/jspsych-fullscreen.js"></script>
+    <link href="https://unpkg.com/jspsych@7.3.0/dist/css/jspsych.css" rel="stylesheet" />
+</head>
+<body></body>
+<script>
+// ------------------ PARAMETERS ------------------
+const STIMULI = ["A","B","C","D","E","F","G","H","K","M","N","P","R","S","T","V","X","Z"];
+
+function randomStimulus(){ return STIMULI[Math.floor(Math.random()*STIMULI.length)]; }
+
+// Durations in ms (approximate: 1 frame ≈ 16.6ms)
+const DURATIONS = [17, 34, 67];
+
+// ------------------ TRIAL GENERATION ------------------
+function generateTrials(n){
+    let trials = [];
+    for(let i=0;i<n;i++){
+        let stim = randomStimulus();
+        let dur = DURATIONS[Math.floor(Math.random()*DURATIONS.length)];
+        trials.push({stimulus: stim, duration: dur});
+    }
+    return trials;
+}
+
+let practice_trials = generateTrials(10);
+let main_trials = generateTrials(120);
+
+// ------------------ JSPSYCH INIT ------------------
+const jsPsych = initJsPsych({
+    on_finish: function(){
+        jsPsych.data.get().localSave('csv','tachistoscope_data.csv');
+    }
+});
+
+// ------------------ FULLSCREEN ------------------
+let fullscreen = {
+    type: jsPsychFullscreen,
+    message: '<p>Փորձը կանցնի ամբողջ էկրանի վրա։ Սեղմեք շարունակել։</p>',
+    fullscreen_mode: true
+};
+
+// ------------------ INSTRUCTIONS ------------------
+let instructions = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<h2>Ուղեցույց</h2>
+        <p>Էկրանին կհայտնվի կետ, ապա շատ արագ՝ մի տառ։</p>
+        <p>Ձեր խնդիրն է հնարավորինս ճշգրիտ սեղմել այն տառը, որը տեսաք։</p>
+        <p>Սեղմեք SPACE՝ սկսելու համար։</p>`,
+    choices: [' ']
+};
+
+// ------------------ FIXATION ------------------
+let fixation = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<div style="font-size:40px;">+</div>',
+    choices: "NO_KEYS",
+    trial_duration: 500
+};
+
+// ------------------ STIMULUS TRIAL ------------------
+function stimulusTrial(stim, dur){
+    return {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `<div style='font-size:60px;'>${stim}</div>`,
+        choices: "NO_KEYS",
+        trial_duration: dur,
+        data: {stimulus: stim, duration: dur}
+    };
+}
+
+// ------------------ MASK ------------------
+let mask = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<div style='font-size:40px;'>#####</div>`,
+    choices: "NO_KEYS",
+    trial_duration: 150
+};
+
+// ------------------ RESPONSE ------------------
+let response = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<p>Ո՞ր տառն եք տեսել։</p>`,
+    choices: 'ALL_KEYS',
+    trial_duration: 2000,
+    on_finish: function(data){
+        data.response = data.response; // record key
+        data.correct = (data.response && data.response.toUpperCase() === data.stimulus);
+    }
+};
+
+// ------------------ BUILD PRACTICE BLOCK ------------------
+let practice_block = [];
+practice_trials.forEach(t => {
+    practice_block.push(fixation);
+    practice_block.push(stimulusTrial(t.stimulus, t.duration));
+    practice_block.push(mask);
+    practice_block.push(response);
+});
+
+let practice_text = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<h3>Սա փորձնական փուլն է (10 փորձ):</h3><p>Սեղմեք SPACE։</p>',
+    choices: [' ']
+};
+
+// ------------------ BUILD MAIN BLOCK ------------------
+let main_block = [];
+main_trials.forEach(t => {
+    main_block.push(fixation);
+    main_block.push(stimulusTrial(t.stimulus, t.duration));
+    main_block.push(mask);
+    main_block.push(response);
+});
+
+let main_text = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<h3>Գլխավոր փուլ (120 փորձ)</h3><p>Սեղմեք SPACE՝ սկսելու համար։</p>',
+    choices: [' ']
+};
+
+// ------------------ TIMELINE ------------------
+let timeline = [];
+timeline.push(fullscreen);
+timeline.push(instructions);
+timeline.push(practice_text);
+timeline.push(...practice_block);
+timeline.push(main_text);
+timeline.push(...main_block);
+
+jsPsych.run(timeline);
+</script>
+</html>
